@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Hoops 2D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-display: 'Chakra Petch', system-ui, sans-serif;
+      --font-sans: 'Inter', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* Tactile arcade buttons */
+    .arcade-btn {
+      background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 0 #9a3412, 0 10px 20px -6px rgba(234, 88, 12, 0.55);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+
+    .arcade-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .arcade-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #9a3412, 0 4px 10px -4px rgba(234, 88, 12, 0.45);
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .court-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1120px;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 25px 60px -15px rgba(0, 0, 0, 0.75);
+      background: #1e293b;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body>
+  <div class="canvas-shell">
+    <!-- Top Scoreboard HUD -->
+    <header class="w-full max-w-[1120px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl glass-pill">
+      <div class="flex items-center gap-3 sm:gap-5">
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Score</span>
+          <span id="hud-score" class="font-display text-xl sm:text-2xl font-bold text-white leading-none">0</span>
+        </div>
+        <div class="h-7 w-px bg-white/10"></div>
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold">Best</span>
+          <span id="hud-high" class="font-display text-xl sm:text-2xl font-bold text-amber-300 leading-none">0</span>
+        </div>
+        <div class="h-7 w-px bg-white/10"></div>
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-orange-300/80 font-semibold">Streak</span>
+          <span id="hud-streak" class="font-display text-xl sm:text-2xl font-bold text-orange-400 leading-none">0 <span class="text-xs font-sans text-slate-300" id="hud-mult">x1</span></span>
+        </div>
+        <div class="h-7 w-px bg-white/10"></div>
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Zone</span>
+          <span id="hud-zone" class="font-display text-sm sm:text-base font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30 leading-tight">3PT</span>
+        </div>
+        <div class="h-7 w-px bg-white/10"></div>
+        <div class="flex flex-col">
+          <span class="text-[10px] uppercase tracking-widest text-orange-300/80 font-semibold">Jersey</span>
+          <span id="hud-jersey" class="font-display text-sm sm:text-base font-bold px-2 py-0.5 rounded-lg bg-orange-500/20 text-orange-200 border border-orange-400/35 leading-tight">#23</span>
+        </div>
+      </div>
+
+      <!-- Center Clocks -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex flex-col items-center px-3 py-1 rounded-xl bg-slate-900/80 border border-white/10">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Game</span>
+          <span id="hud-timer" class="font-display text-lg sm:text-xl font-bold text-emerald-400 leading-tight">60.0</span>
+        </div>
+        <div class="flex flex-col items-center px-3 py-1 rounded-xl bg-slate-900/80 border border-white/10">
+          <span class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Shot</span>
+          <span id="hud-shot" class="font-display text-lg sm:text-xl font-bold text-sky-400 leading-tight">14</span>
+        </div>
+      </div>
+
+      <!-- Controls & Toggles -->
+      <div class="flex items-center gap-2">
+        <button id="btn-wardrobe" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-500/20 hover:bg-orange-500/30 text-orange-200 border border-orange-400/40 transition">
+          Wardrobe
+        </button>
+        <button id="btn-mode" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/15 transition">
+          Hoop: Static
+        </button>
+        <button id="btn-aim-mode" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/15 transition" title="Toggle Drag-and-Aim or Hold-to-Charge">
+          Aim: Drag
+        </button>
+        <button id="btn-mute" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/15 transition" aria-label="Toggle Sound">
+          SFX: ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Court Canvas Container -->
+    <main class="court-frame">
+      <canvas id="court-canvas"></canvas>
+
+      <!-- Start / Pause / Game Over Overlay -->
+      <div id="overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 transition-opacity duration-200">
+        <div class="w-full max-w-md rounded-3xl bg-slate-900/95 border border-white/15 p-6 sm:p-7 text-center shadow-2xl">
+          <div id="overlay-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-400/30 mb-3">
+            60s Shot Clock Challenge
+          </div>
+          <h1 id="overlay-title" class="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">
+            ARCADE HOOPS
+          </h1>
+          <p id="overlay-subtitle" class="text-sm text-slate-300 leading-relaxed mb-5">
+            Drag from the ball to aim &amp; power (or switch to Hold Meter). Swishes and 3-pointers boost your streak multiplier!
+          </p>
+
+          <div id="overlay-stats" class="hidden grid-cols-3 gap-2 mb-5">
+            <div class="rounded-2xl bg-slate-800/80 border border-white/10 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Final</div>
+              <div id="stat-score" class="font-display text-2xl font-bold text-white">0</div>
+            </div>
+            <div class="rounded-2xl bg-slate-800/80 border border-white/10 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Best</div>
+              <div id="stat-best" class="font-display text-2xl font-bold text-amber-300">0</div>
+            </div>
+            <div class="rounded-2xl bg-slate-800/80 border border-white/10 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Swishes</div>
+              <div id="stat-swishes" class="font-display text-2xl font-bold text-emerald-400">0</div>
+            </div>
+          </div>
+
+          <button id="btn-start" type="button" class="arcade-btn w-full py-3.5 rounded-2xl font-display text-lg font-bold tracking-wide text-white uppercase">
+            Start Game
+          </button>
+          <button id="btn-overlay-wardrobe" type="button" class="mt-2.5 w-full py-2.5 rounded-2xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-orange-200 border border-orange-400/35 transition">
+            Customize Clothes (Locker Room)
+          </button>
+
+          <div class="mt-4 text-[11px] text-slate-400 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <span><strong class="text-slate-200">A/D</strong> or <strong class="text-slate-200">←/→</strong> Move</span>
+            <span>•</span>
+            <span><strong class="text-slate-200">Space/↑</strong> Hold &amp; Shoot</span>
+            <span>•</span>
+            <span><strong class="text-slate-200">Drag</strong> Aim</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wardrobe / Locker Room Modal -->
+      <div id="wardrobe-modal" class="hidden absolute inset-0 z-20 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-5">
+        <div class="w-full max-w-3xl max-h-full overflow-y-auto rounded-3xl bg-slate-900 border border-white/15 p-5 sm:p-6 shadow-2xl">
+          <div class="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
+            <div>
+              <div class="text-[10px] uppercase tracking-widest text-orange-300 font-semibold">Locker Room</div>
+              <h2 class="font-display text-2xl font-bold text-white">Player Wardrobe</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-wardrobe-reset" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 transition">
+                Reset Default
+              </button>
+              <button id="btn-wardrobe-close" type="button" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-orange-500 hover:bg-orange-400 text-slate-950 transition">
+                Done
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 mt-5">
+            <!-- Live Mini-Preview -->
+            <div class="md:col-span-4 flex flex-col items-center justify-between rounded-2xl bg-slate-950/70 border border-white/10 p-4">
+              <div class="w-full flex items-center justify-between text-[11px] text-slate-400 mb-2">
+                <span class="font-semibold uppercase tracking-wider">Live Preview</span>
+                <span id="preview-number-badge" class="font-display text-orange-300 font-bold">#23</span>
+              </div>
+              <canvas id="wardrobe-preview" width="210" height="230" class="w-[190px] h-[210px] rounded-xl bg-gradient-to-b from-slate-900 to-slate-800/80 border border-white/10"></canvas>
+              <p class="text-[11px] text-slate-400 text-center mt-3">
+                Updates live on the court &amp; saves automatically.
+              </p>
+            </div>
+
+            <!-- Customization Controls -->
+            <div class="md:col-span-8 space-y-4">
+              <div>
+                <div class="text-xs font-semibold text-slate-300 mb-1.5">Top / Jersey Style</div>
+                <div id="top-style-options" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Jersey Colorway</div>
+                  <div id="top-color-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Shorts / Bottoms</div>
+                  <div id="shorts-color-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Sneakers Style</div>
+                  <div id="shoe-style-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Sneaker Accent</div>
+                  <div id="shoe-color-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="text-xs font-semibold text-slate-300 mb-1.5">Headgear / Accessory</div>
+                <div id="hat-options" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
+              </div>
+
+              <div class="pt-2 border-t border-white/10">
+                <div class="text-xs font-semibold text-orange-200 mb-1.5">Basketball Style</div>
+                <div id="ball-style-options" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Basketball Colorway</div>
+                  <div id="ball-color-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-300 mb-1.5">Seam / Accent Color</div>
+                  <div id="ball-seam-options" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+                <div>
+                  <label for="wardrobe-number-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Jersey Number (0–99)</label>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <input id="wardrobe-number-input" type="number" min="0" max="99" value="23" class="w-16 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-sm font-display font-bold text-white text-center" />
+                    <button type="button" data-num="23" class="preset-num px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-white/10">#23</button>
+                    <button type="button" data-num="7" class="preset-num px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-white/10">#7</button>
+                    <button type="button" data-num="8" class="preset-num px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-white/10">#8</button>
+                    <button type="button" data-num="24" class="preset-num px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-white/10">#24</button>
+                    <button type="button" data-num="99" class="preset-num px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-white/10">#99</button>
+                  </div>
+                </div>
+
+                <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-white/10 text-xs text-slate-200 cursor-pointer">
+                  <input id="wardrobe-sync-crowd" type="checkbox" class="accent-orange-500 rounded" />
+                  <span>Sync crowd jerseys to my #</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Message Box -->
+      <div id="toast" class="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-slate-900/90 border border-white/15 text-xs font-medium text-slate-100 opacity-0 transition-opacity duration-200">
+      </div>
+    </main>
+
+    <!-- Bottom Controls Bar -->
+    <footer class="w-full max-w-[1120px] flex items-center justify-between gap-2 px-2">
+      <div class="flex items-center gap-2">
+        <button id="btn-left" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/90 active:bg-slate-700 border border-white/15 text-sm font-semibold text-slate-100">
+          ← Move
+        </button>
+        <button id="btn-right" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/90 active:bg-slate-700 border border-white/15 text-sm font-semibold text-slate-100">
+          Move →
+        </button>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Swish Bonus
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 ml-2"></span> 3PT Line
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-fuchsia-400 ml-2"></span> 4PT Line
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 ml-2"></span> Final 15s Rush
+      </div>
+      <button id="btn-restart" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/15 text-sm font-semibold text-slate-100">
+        Restart
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. WEB AUDIO API SOUND ENGINE (No external audio assets)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        setMuted(mute) {
+          this.muted = mute;
+        }
+
+        playBounce(intensity = 0.6) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const baseFreq = 125 + Math.min(1, intensity) * 45;
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.13);
+
+            gain.gain.setValueAtTime(Math.min(0.35, 0.12 + intensity * 0.22), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+          } catch (_) {}
+        }
+
+        playRimClank(intensity = 0.8) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const freqs = [520, 785, 1190];
+            freqs.forEach((f, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = idx === 0 ? 'triangle' : 'square';
+              osc.frequency.setValueAtTime(f, now);
+              osc.frequency.exponentialRampToValueAtTime(f * 0.92, now + 0.12);
+
+              const peak = (0.14 / (idx + 1)) * Math.min(1.2, intensity);
+              gain.gain.setValueAtTime(peak, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.14);
+            });
+          } catch (_) {}
+        }
+
+        playSwish() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+            }
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1600, now);
+            filter.frequency.exponentialRampToValueAtTime(650, now + 0.21);
+            filter.Q.value = 1.6;
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            noise.start(now);
+          } catch (_) {}
+        }
+
+        playScoreChime(streak = 1) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const semitone = Math.min(streak - 1, 7);
+            const base = 523.25 * Math.pow(2, semitone / 12);
+            [base, base * 1.25].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              const t = now + i * 0.07;
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.14, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.25);
+            });
+          } catch (_) {}
+        }
+
+        playFourPointChime(streak = 1) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const semitone = Math.min(streak - 1, 7);
+            const base = 659.25 * Math.pow(2, semitone / 12);
+            [base, base * 1.25, base * 1.5, base * 2].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = i === 3 ? 'sine' : 'triangle';
+              const t = now + i * 0.055;
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.15, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.33);
+            });
+          } catch (_) {}
+        }
+
+        playFivePointFanfare(streak = 1) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const semitone = Math.min(streak - 1, 7);
+            const base = 783.99 * Math.pow(2, semitone / 12);
+            [base, base * 1.25, base * 1.5, base * 2, base * 2.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = i >= 3 ? 'sine' : 'triangle';
+              const t = now + i * 0.05;
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.16, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.44);
+            });
+          } catch (_) {}
+        }
+
+        playBuzzer() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            [110, 116.5].forEach((freq) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(freq, now);
+              gain.gain.setValueAtTime(0.16, now);
+              gain.gain.setValueAtTime(0.16, now + 0.55);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.76);
+            });
+          } catch (_) {}
+        }
+      }
+
+      // =========================================================================
+      // 2. DOM & STORAGE SETUP
+      // =========================================================================
+      const canvas = document.getElementById('court-canvas');
+      const ctx = canvas.getContext('2d');
+      const sound = new SoundEngine();
+
+      const HIGH_SCORE_KEY = 'arcade_hoops_2d_high_score_v1';
+      const WARDROBE_KEY = 'arcade_hoops_2d_wardrobe_v1';
+      let highScore = 0;
+      try {
+        highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10) || 0;
+      } catch (_) {}
+
+      const DEFAULT_WARDROBE = {
+        topStyle: 'classic',
+        topColor: '#ea580c',
+        topAccent: '#fde68a',
+        shortsColor: '#0f172a',
+        shoeStyle: 'high',
+        shoeColor: '#38bdf8',
+        hat: 'santa',
+        jerseyNumber: '23',
+        syncCrowdNumber: false,
+        ballStyle: 'classic',
+        ballColor: '#ea580c',
+        ballLight: '#fb923c',
+        ballDark: '#9a3412',
+        ballSeam: '#1e0f05',
+      };
+
+      const WARDROBE_CATALOG = {
+        topStyles: [
+          { id: 'classic', label: 'Classic' },
+          { id: 'retro', label: 'Retro Stripe' },
+          { id: 'neon', label: 'Neon Court' },
+          { id: 'hoodie', label: 'Hoodie' },
+          { id: 'tank', label: 'Warmup Tank' },
+        ],
+        topColors: [
+          { color: '#ea580c', accent: '#fde68a', name: 'Hoops Orange' },
+          { color: '#2563eb', accent: '#93c5fd', name: 'Royal Blue' },
+          { color: '#dc2626', accent: '#fecaca', name: 'Crimson' },
+          { color: '#059669', accent: '#a7f3d0', name: 'Emerald' },
+          { color: '#7c3aed', accent: '#ddd6fe', name: 'Volt Purple' },
+          { color: '#eab308', accent: '#fef08a', name: 'Gold' },
+          { color: '#1e293b', accent: '#f8fafc', name: 'Obsidian' },
+        ],
+        shortsColors: [
+          { color: '#0f172a', name: 'Midnight' },
+          { color: '#ea580c', name: 'Orange' },
+          { color: '#1d4ed8', name: 'Cobalt' },
+          { color: '#991b1b', name: 'Burgundy' },
+          { color: '#334155', name: 'Slate' },
+          { color: '#f8fafc', name: 'White' },
+        ],
+        shoeStyles: [
+          { id: 'high', label: 'High-Top' },
+          { id: 'low', label: 'Low-Top' },
+          { id: 'runner', label: 'Court Runner' },
+        ],
+        shoeColors: [
+          { color: '#38bdf8', name: 'Sky' },
+          { color: '#f43f5e', name: 'Rose' },
+          { color: '#a3e635', name: 'Lime' },
+          { color: '#f59e0b', name: 'Amber' },
+          { color: '#f8fafc', name: 'White' },
+        ],
+        hats: [
+          { id: 'santa', label: 'Santa Hat' },
+          { id: 'headband', label: 'Headband' },
+          { id: 'beanie', label: 'Beanie' },
+          { id: 'cap', label: 'Cap' },
+          { id: 'none', label: 'None' },
+        ],
+        ballStyles: [
+          { id: 'classic', label: 'Classic' },
+          { id: 'stripe', label: 'Center Stripe' },
+          { id: 'galaxy', label: 'Galaxy Swirl' },
+          { id: 'glow', label: 'Neon Glow' },
+        ],
+        ballColors: [
+          { color: '#ea580c', light: '#fb923c', dark: '#9a3412', name: 'Hoops Orange' },
+          { color: '#dc2626', light: '#f87171', dark: '#7f1d1d', name: 'Crimson' },
+          { color: '#2563eb', light: '#60a5fa', dark: '#1e3a8a', name: 'Cobalt' },
+          { color: '#7c3aed', light: '#a78bfa', dark: '#4c1d95', name: 'Galaxy' },
+          { color: '#059669', light: '#34d399', dark: '#064e3b', name: 'Mint' },
+          { color: '#f8fafc', light: '#ffffff', dark: '#94a3b8', name: 'Pearl' },
+        ],
+        ballSeams: [
+          { color: '#1e0f05', name: 'Classic Dark' },
+          { color: '#fef08a', name: 'Gold' },
+          { color: '#22d3ee', name: 'Cyan' },
+          { color: '#f43f5e', name: 'Rose' },
+          { color: '#f8fafc', name: 'White' },
+        ],
+      };
+
+      function loadWardrobe() {
+        try {
+          const raw = localStorage.getItem(WARDROBE_KEY);
+          if (!raw) return { ...DEFAULT_WARDROBE };
+          const parsed = JSON.parse(raw);
+          return { ...DEFAULT_WARDROBE, ...parsed };
+        } catch (_) {
+          return { ...DEFAULT_WARDROBE };
+        }
+      }
+
+      let wardrobe = loadWardrobe();
+
+      function saveWardrobe() {
+        try {
+          localStorage.setItem(WARDROBE_KEY, JSON.stringify(wardrobe));
+        } catch (_) {}
+      }
+
+      function getCrowdJerseyNumber() {
+        return wardrobe.syncCrowdNumber ? wardrobe.jerseyNumber : '23';
+      }
+
+      const hud = {
+        score: document.getElementById('hud-score'),
+        high: document.getElementById('hud-high'),
+        streak: document.getElementById('hud-streak'),
+        mult: document.getElementById('hud-mult'),
+        zone: document.getElementById('hud-zone'),
+        jersey: document.getElementById('hud-jersey'),
+        timer: document.getElementById('hud-timer'),
+        shot: document.getElementById('hud-shot'),
+        btnWardrobe: document.getElementById('btn-wardrobe'),
+        btnOverlayWardrobe: document.getElementById('btn-overlay-wardrobe'),
+        btnMode: document.getElementById('btn-mode'),
+        btnAimMode: document.getElementById('btn-aim-mode'),
+        btnMute: document.getElementById('btn-mute'),
+        btnStart: document.getElementById('btn-start'),
+        btnRestart: document.getElementById('btn-restart'),
+        btnLeft: document.getElementById('btn-left'),
+        btnRight: document.getElementById('btn-right'),
+        overlay: document.getElementById('overlay'),
+        overlayBadge: document.getElementById('overlay-badge'),
+        overlayTitle: document.getElementById('overlay-title'),
+        overlaySubtitle: document.getElementById('overlay-subtitle'),
+        overlayStats: document.getElementById('overlay-stats'),
+        statScore: document.getElementById('stat-score'),
+        statBest: document.getElementById('stat-best'),
+        statSwishes: document.getElementById('stat-swishes'),
+        wardrobeModal: document.getElementById('wardrobe-modal'),
+        wardrobeClose: document.getElementById('btn-wardrobe-close'),
+        wardrobeReset: document.getElementById('btn-wardrobe-reset'),
+        wardrobePreview: document.getElementById('wardrobe-preview'),
+        previewNumberBadge: document.getElementById('preview-number-badge'),
+        topStyleOptions: document.getElementById('top-style-options'),
+        topColorOptions: document.getElementById('top-color-options'),
+        shortsColorOptions: document.getElementById('shorts-color-options'),
+        shoeStyleOptions: document.getElementById('shoe-style-options'),
+        shoeColorOptions: document.getElementById('shoe-color-options'),
+        hatOptions: document.getElementById('hat-options'),
+        ballStyleOptions: document.getElementById('ball-style-options'),
+        ballColorOptions: document.getElementById('ball-color-options'),
+        ballSeamOptions: document.getElementById('ball-seam-options'),
+        numberInput: document.getElementById('wardrobe-number-input'),
+        syncCrowdCheckbox: document.getElementById('wardrobe-sync-crowd'),
+        toast: document.getElementById('toast'),
+      };
+
+      function showToast(msg) {
+        hud.toast.textContent = msg;
+        hud.toast.classList.remove('opacity-0');
+        hud.toast.classList.add('opacity-100');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          hud.toast.classList.remove('opacity-100');
+          hud.toast.classList.add('opacity-0');
+        }, 1800);
+      }
+
+      // =========================================================================
+      // 3. GAME STATE & VIRTUAL COURT COORDINATES (1000 x 560)
+      // =========================================================================
+      const WORLD = { width: 1000, height: 560 };
+
+      const state = {
+        phase: 'menu',
+        score: 0,
+        streak: 0,
+        swishes: 0,
+        gameTime: 60.0,
+        shotClock: 14.0,
+        movingHoop: false,
+        aimMode: 'drag',
+        muted: false,
+        rushActive: false,
+        screenShake: 0,
+        flashAlpha: 0,
+      };
+
+      const court = {
+        floorY: 492,
+        keyLeft: 660,
+        keyRight: 965,
+        threePointX: 540,
+        fourPointX: 300,
+        fivePointX: 165,
+        hoopBaseX: 855,
+        hoopX: 855,
+        hoopY: 220,
+        rimRadius: 5,
+        rimWidth: 68,
+        backboardX: 906,
+        backboardTop: 142,
+        backboardBottom: 256,
+        hoopMovePhase: 0,
+      };
+
+      const player = {
+        x: 240,
+        y: court.floorY,
+        vx: 0,
+        speed: 340,
+        facing: 1,
+        get jerseyNumber() {
+          return wardrobe.jerseyNumber;
+        },
+        shotAnim: 0,
+        hairSpring: 0,
+        hairVel: 0,
+        hatSpring: 0,
+        hatVel: 0,
+        hatBounce: 0,
+      };
+
+      const ball = {
+        x: player.x + 28,
+        y: court.floorY - 82,
+        vx: 0,
+        vy: 0,
+        radius: 19,
+        angle: 0,
+        spin: 0,
+        inFlight: false,
+        shotOriginX: 240,
+        passedRimTop: false,
+        scoredThisShot: false,
+        hitRimThisShot: false,
+        trail: [],
+      };
+
+      const NET_COLS = 7;
+      const NET_ROWS = 4;
+      let netNodes = [];
+      let netRest = [];
+
+      function initNet() {
+        netNodes = [];
+        netRest = [];
+        const leftX = court.hoopX - court.rimWidth / 2;
+        const rightX = court.hoopX + court.rimWidth / 2;
+        const topY = court.hoopY;
+        const height = 58;
+
+        for (let r = 0; r <= NET_ROWS; r++) {
+          const row = [];
+          const restRow = [];
+          const t = r / NET_ROWS;
+          const taper = 1 - t * 0.34;
+          const center = (leftX + rightX) / 2;
+          for (let c = 0; c <= NET_COLS; c++) {
+            const u = c / NET_COLS;
+            const rawX = leftX + u * (rightX - leftX);
+            const x = center + (rawX - center) * taper;
+            const y = topY + t * height + Math.sin(u * Math.PI) * t * 5;
+            row.push({ x, y, vx: 0, vy: 0 });
+            restRow.push({ x, y });
+          }
+          netNodes.push(row);
+          netRest.push(restRow);
+        }
+      }
+
+      function syncNetToHoop() {
+        const leftX = court.hoopX - court.rimWidth / 2;
+        const rightX = court.hoopX + court.rimWidth / 2;
+        const topY = court.hoopY;
+        const height = 58;
+        const center = (leftX + rightX) / 2;
+
+        for (let r = 0; r <= NET_ROWS; r++) {
+          const t = r / NET_ROWS;
+          const taper = 1 - t * 0.34;
+          for (let c = 0; c <= NET_COLS; c++) {
+            const u = c / NET_COLS;
+            const rawX = leftX + u * (rightX - leftX);
+            const rx = center + (rawX - center) * taper;
+            const ry = topY + t * height + Math.sin(u * Math.PI) * t * 5;
+            netRest[r][c].x = rx;
+            netRest[r][c].y = ry;
+            if (r === 0) {
+              netNodes[r][c].x = rx;
+              netNodes[r][c].y = ry;
+            }
+          }
+        }
+      }
+
+      function impulseNet(ballX, ballVy) {
+        const leftX = court.hoopX - court.rimWidth / 2;
+        const center = leftX + court.rimWidth / 2;
+        const offset = (ballX - center) / (court.rimWidth / 2);
+        for (let r = 1; r <= NET_ROWS; r++) {
+          for (let c = 0; c <= NET_COLS; c++) {
+            const factor = (r / NET_ROWS) * Math.min(1.6, Math.abs(ballVy) / 380);
+            netNodes[r][c].vx += offset * 140 * factor;
+            netNodes[r][c].vy += 220 * factor;
+          }
+        }
+      }
+
+      const popups = [];
+      const particles = [];
+      const popcornKernels = [];
+      const sodaBubbles = [];
+
+      const playerEyes = {
+        blinkTimer: 2.4,
+        blinkProgress: 0,
+        reaction: 'idle',
+        reactionTimer: 0,
+        lookX: 0,
+        lookY: 0,
+      };
+
+      const crowd = [];
+
+      function initCrowd() {
+        crowd.length = 0;
+        const rows = [
+          { y: 126, seatH: 38, scale: 0.78, count: 25, jitter: 5 },
+          { y: 212, seatH: 44, scale: 0.9, count: 23, jitter: 6 },
+          { y: 314, seatH: 52, scale: 1.03, count: 21, jitter: 7 },
+        ];
+        const jerseys = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
+        const skinTones = ['#fde68a', '#f3c69f', '#d69e72', '#9c6644', '#6f4528'];
+        const hairColors = ['#1e293b', '#451a03', '#78350f', '#92400e', '#cbd5e1'];
+        const seatColors = ['#1d4ed8', '#1e40af', '#2563eb'];
+
+        rows.forEach((row, rIdx) => {
+          const spacing = (WORLD.width + 60) / row.count;
+          for (let c = 0; c < row.count; c++) {
+            const seed = (rIdx + 1) * 97 + (c + 1) * 31;
+            const rand = (n) => {
+              const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
+              return x - Math.floor(x);
+            };
+            crowd.push({
+              row: rIdx,
+              x: -30 + c * spacing + (rand(1) - 0.5) * row.jitter,
+              y: row.y,
+              seatH: row.seatH,
+              scale: row.scale,
+              seatColor: seatColors[(rIdx + c) % seatColors.length],
+              shirt: jerseys[Math.floor(rand(2) * jerseys.length)],
+              skin: skinTones[Math.floor(rand(3) * skinTones.length)],
+              hair: hairColors[Math.floor(rand(4) * hairColors.length)],
+              phase: rand(5) * Math.PI * 2,
+              bobSpeed: 2.1 + rand(6) * 1.9,
+              raisesArms: rand(7) > 0.45,
+              hasGlasses: rand(8) > 0.78,
+              eatsPopcorn: rand(9) > 0.72,
+              drinksCola: rand(9) <= 0.72 && rand(12) > 0.56,
+              wearsJerseyNumber: rand(14) > 0.58,
+              snackPhase: rand(10) * Math.PI * 2,
+              snackTimer: 1.2 + rand(11) * 3.2,
+              snackAnim: 0,
+              sipTimer: 1.6 + rand(13) * 3.8,
+              sipAnim: 0,
+              bucketColor: c % 2 === 0 ? '#ef4444' : '#e11d48',
+              chantsGoBob: rand(15) > 0.76,
+              chantTimer: 1.4 + rand(16) * 4.5,
+              chantLife: 0,
+              chantMaxLife: 1.6,
+              cheerBoost: 0,
+            });
+          }
+        });
+      }
+
+      function spawnPopcornKernel(x, y, vx = 0, vy = -40) {
+        popcornKernels.push({
+          x,
+          y,
+          vx: vx + (Math.random() - 0.5) * 42,
+          vy: vy - Math.random() * 25,
+          r: 2.1 + Math.random() * 1.4,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 9,
+          life: 0.9 + Math.random() * 0.55,
+          maxLife: 1.45,
+        });
+      }
+
+      function spawnSodaBubble(x, y, sparkle = false) {
+        sodaBubbles.push({
+          x: x + (Math.random() - 0.5) * 8,
+          y,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -(24 + Math.random() * 28),
+          r: sparkle ? 2.1 : 1.3 + Math.random() * 1.3,
+          sparkle,
+          life: 0.55 + Math.random() * 0.45,
+          maxLife: 1.0,
+        });
+      }
+
+      function triggerCrowdCheer(intensity = 1) {
+        for (const s of crowd) {
+          if (s.raisesArms || Math.random() < 0.45) {
+            s.cheerBoost = Math.max(s.cheerBoost, intensity * (0.7 + Math.random() * 0.55));
+          }
+          if (s.chantsGoBob && Math.random() < 0.65) {
+            s.chantMaxLife = 1.75;
+            s.chantLife = s.chantMaxLife;
+          }
+        }
+      }
+
+      // =========================================================================
+      // 4. SCORING, COLLISION & INPUT HELPERS
+      // =========================================================================
+      const input = {
+        left: false,
+        right: false,
+        dragging: false,
+        dragStart: { x: 0, y: 0 },
+        dragCurrent: { x: 0, y: 0 },
+        holdingMeter: false,
+        meter: 0.5,
+        meterDir: 1,
+      };
+
+      function getMultiplier() {
+        if (state.streak >= 6) return 3;
+        if (state.streak >= 3) return 2;
+        return 1;
+      }
+
+      function getShotZone(originX) {
+        if (originX <= court.fivePointX) {
+          return {
+            points: 5,
+            label: '5PT',
+            color: '#22d3ee',
+            badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/35',
+          };
+        }
+        if (originX <= court.fourPointX) {
+          return {
+            points: 4,
+            label: '4PT',
+            color: '#e879f9',
+            badgeClass: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/35',
+          };
+        }
+        if (originX <= court.threePointX) {
+          return {
+            points: 3,
+            label: '3PT',
+            color: '#fbbf24',
+            badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/35',
+          };
+        }
+        return {
+          points: 2,
+          label: '2PT',
+          color: '#38bdf8',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/35',
+        };
+      }
+
+      function setPlayerReaction(reaction, duration = 1.0) {
+        playerEyes.reaction = reaction;
+        playerEyes.reactionTimer = duration;
+      }
+
+      function spawnPopup(text, x, y, color = '#ffffff') {
+        popups.push({ text, x, y, vy: -48, life: 1.15, maxLife: 1.15, color });
+      }
+
+      function spawnParticles(x, y, count, color) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 90 + Math.random() * 240;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 90,
+            radius: 2.5 + Math.random() * 3.5,
+            color,
+            life: 0.55 + Math.random() * 0.45,
+            maxLife: 1.0,
+          });
+        }
+      }
+
+      function resetBallToPlayer() {
+        ball.inFlight = false;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.spin = 0;
+        ball.trail = [];
+        ball.passedRimTop = false;
+        ball.scoredThisShot = false;
+        ball.hitRimThisShot = false;
+        ball.x = player.x + 26 * player.facing;
+        ball.y = court.floorY - 92;
+      }
+
+      function collideCircleSegment(cx, cy, r, x1, y1, x2, y2, restitution, isRim) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / lenSq));
+        const closestX = x1 + t * dx;
+        const closestY = y1 + t * dy;
+        const nx = cx - closestX;
+        const ny = cy - closestY;
+        const dist = Math.hypot(nx, ny);
+        const minDist = r + (isRim ? court.rimRadius : 4);
+
+        if (dist < minDist && dist > 0.0001) {
+          const ux = nx / dist;
+          const uy = ny / dist;
+          ball.x = closestX + ux * minDist;
+          ball.y = closestY + uy * minDist;
+
+          const vn = ball.vx * ux + ball.vy * uy;
+          if (vn < 0) {
+            ball.vx -= (1 + restitution) * vn * ux;
+            ball.vy -= (1 + restitution) * vn * uy;
+            ball.spin = (ball.vx * 0.025) + (isRim ? 4 : 0);
+
+            const impact = Math.min(1.4, Math.abs(vn) / 420);
+            if (isRim) {
+              ball.hitRimThisShot = true;
+              sound.playRimClank(impact);
+              state.screenShake = Math.max(state.screenShake, 4.5 * impact);
+            } else {
+              sound.playBounce(impact * 0.8);
+            }
+          }
+        }
+      }
+
+      function computeLaunchVelocityFromDrag() {
+        const dx = input.dragStart.x - input.dragCurrent.x;
+        const dy = input.dragStart.y - input.dragCurrent.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 14) return null;
+
+        const power = Math.min(1, dist / 220);
+        const minSpeed = 420;
+        const maxSpeed = 1040;
+        const speed = minSpeed + power * (maxSpeed - minSpeed);
+        const angle = Math.atan2(dy, dx);
+
+        return {
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+        };
+      }
+
+      function computeLaunchVelocityFromMeter(meterValue) {
+        const targetX = court.hoopX - 6;
+        const targetY = court.hoopY - 26;
+        const dx = targetX - ball.x;
+        const dy = targetY - ball.y;
+        const flightTime = Math.max(0.55, Math.min(1.15, Math.abs(dx) / 620));
+        const gravity = 980;
+
+        const tuning = 1 + (meterValue - 0.52) * 0.42;
+        const vx = (dx / flightTime) * tuning;
+        const vy = ((dy - 0.5 * gravity * flightTime * flightTime) / flightTime) * tuning;
+        return { vx, vy };
+      }
+
+      function launchBall(vx, vy) {
+        if (ball.inFlight || state.phase !== 'playing') return;
+        ball.inFlight = true;
+        ball.vx = vx;
+        ball.vy = vy;
+        ball.spin = vx > 0 ? 7.5 : -7.5;
+        ball.shotOriginX = player.x;
+        ball.passedRimTop = false;
+        ball.scoredThisShot = false;
+        ball.hitRimThisShot = false;
+        ball.trail = [];
+        player.shotAnim = 1;
+        player.hatBounce = Math.max(player.hatBounce, 0.55);
+        setPlayerReaction('shoot', 0.85);
+        sound.playBounce(0.35);
+      }
+
+      function clientToWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / Math.max(1, rect.width)) * WORLD.width;
+        const y = ((clientY - rect.top) / Math.max(1, rect.height)) * WORLD.height;
+        return { x, y };
+      }
+
+      function startGame() {
+        state.phase = 'playing';
+        state.score = 0;
+        state.streak = 0;
+        state.swishes = 0;
+        state.gameTime = 60.0;
+        state.shotClock = 14.0;
+        state.rushActive = false;
+        player.x = 240;
+        player.vx = 0;
+        player.facing = 1;
+        court.hoopX = court.hoopBaseX;
+        court.hoopMovePhase = 0;
+        initNet();
+        resetBallToPlayer();
+        popups.length = 0;
+        particles.length = 0;
+        hud.overlay.classList.add('hidden');
+        updateHUD();
+        sound.ensureContext();
+      }
+
+      function endGame() {
+        state.phase = 'gameover';
+        input.dragging = false;
+        input.holdingMeter = false;
+        sound.playBuzzer();
+        hud.overlayBadge.textContent = 'Final Buzzer';
+        hud.overlayTitle.textContent = 'GAME OVER';
+        hud.overlaySubtitle.textContent = 'Great run! Ready to beat your high score?';
+        hud.statScore.textContent = String(state.score);
+        hud.statBest.textContent = String(highScore);
+        hud.statSwishes.textContent = String(state.swishes);
+        hud.overlayStats.classList.remove('hidden');
+        hud.overlayStats.classList.add('grid');
+        hud.btnStart.textContent = 'Play Again';
+        hud.overlay.classList.remove('hidden');
+      }
+
+      // Pointer & keyboard controls
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'playing' || ball.inFlight) return;
+        sound.ensureContext();
+        const pt = clientToWorld(e.clientX, e.clientY);
+        if (state.aimMode === 'drag') {
+          input.dragging = true;
+          input.dragStart = { x: ball.x, y: ball.y };
+          input.dragCurrent = pt;
+        } else {
+          input.holdingMeter = true;
+          input.meter = 0.25;
+          input.meterDir = 1;
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!input.dragging) return;
+        input.dragCurrent = clientToWorld(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (input.dragging) {
+          const vel = computeLaunchVelocityFromDrag();
+          input.dragging = false;
+          if (vel) launchBall(vel.vx, vel.vy);
+        }
+        if (input.holdingMeter) {
+          const vel = computeLaunchVelocityFromMeter(input.meter);
+          input.holdingMeter = false;
+          launchBall(vel.vx, vel.vy);
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
+        if ((e.key === ' ' || e.key === 'ArrowUp') && !e.repeat && state.phase === 'playing' && !ball.inFlight) {
+          sound.ensureContext();
+          input.holdingMeter = true;
+          input.meter = 0.25;
+          input.meterDir = 1;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
+        if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
+        if ((e.key === ' ' || e.key === 'ArrowUp') && input.holdingMeter) {
+          const vel = computeLaunchVelocityFromMeter(input.meter);
+          input.holdingMeter = false;
+          launchBall(vel.vx, vel.vy);
+        }
+      });
+
+      const bindHoldButton = (btn, keyName) => {
+        if (!btn) return;
+        const down = (e) => {
+          e.preventDefault();
+          input[keyName] = true;
+        };
+        const up = () => {
+          input[keyName] = false;
+        };
+        btn.addEventListener('pointerdown', down);
+        window.addEventListener('pointerup', up);
+        btn.addEventListener('pointerleave', up);
+      };
+      bindHoldButton(hud.btnLeft, 'left');
+      bindHoldButton(hud.btnRight, 'right');
+
+      hud.btnStart.addEventListener('click', startGame);
+      hud.btnRestart.addEventListener('click', startGame);
+
+      hud.btnMode.addEventListener('click', () => {
+        state.movingHoop = !state.movingHoop;
+        hud.btnMode.textContent = `Hoop: ${state.movingHoop ? 'Moving' : 'Static'}`;
+        showToast(state.movingHoop ? 'Moving hoop enabled' : 'Static hoop enabled');
+      });
+
+      hud.btnAimMode.addEventListener('click', () => {
+        state.aimMode = state.aimMode === 'drag' ? 'hold' : 'drag';
+        hud.btnAimMode.textContent = `Aim: ${state.aimMode === 'drag' ? 'Drag' : 'Hold'}`;
+        showToast(state.aimMode === 'drag' ? 'Drag from ball to aim' : 'Hold Space/Click for meter');
+      });
+
+      hud.btnMute.addEventListener('click', () => {
+        state.muted = !state.muted;
+        sound.setMuted(state.muted);
+        hud.btnMute.textContent = `SFX: ${state.muted ? 'OFF' : 'ON'}`;
+      });
+
+      // =========================================================================
+      // 5. SIMULATION & PHYSICS
+      // =========================================================================
+      function updatePhysics(dt) {
+        if (state.phase === 'playing') {
+          const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+          player.vx = dir * player.speed;
+          player.x += player.vx * dt;
+          player.x = Math.max(70, Math.min(court.threePointX + 90, player.x));
+          if (dir !== 0) player.facing = dir;
+        }
+        player.shotAnim = Math.max(0, player.shotAnim - dt * 4.5);
+
+        const reactionKick =
+          playerEyes.reaction === 'shoot' ? -0.35 :
+          playerEyes.reaction === 'score' ? 0.28 :
+          playerEyes.reaction === 'miss' ? -0.18 : 0;
+        const hairTarget =
+          (-player.vx * 0.0014 * player.facing) +
+          (input.dragging ? -0.14 : 0) +
+          (player.shotAnim * -0.42) +
+          reactionKick;
+        const hairStiffness = 145;
+        const hairDamping = 14;
+        const hairAccel = (hairTarget - player.hairSpring) * hairStiffness - player.hairVel * hairDamping;
+        player.hairVel += hairAccel * dt;
+        player.hairSpring += player.hairVel * dt;
+
+        const streakFestive = Math.min(0.22, state.streak * 0.03);
+        const hatKick =
+          playerEyes.reaction === 'shoot' ? -0.52 :
+          playerEyes.reaction === 'score' ? 0.34 + streakFestive :
+          playerEyes.reaction === 'miss' ? -0.24 : 0;
+        const hatTarget =
+          (-player.vx * 0.0019 * player.facing) +
+          (input.dragging ? -0.18 : 0) +
+          (player.shotAnim * -0.58) +
+          hatKick;
+        const hatAccel = (hatTarget - player.hatSpring) * 115 - player.hatVel * 11.5;
+        player.hatVel += hatAccel * dt;
+        player.hatSpring += player.hatVel * dt;
+        player.hatBounce = Math.max(0, player.hatBounce - dt * 2.8);
+
+        if (playerEyes.reactionTimer > 0) {
+          playerEyes.reactionTimer = Math.max(0, playerEyes.reactionTimer - dt);
+          if (playerEyes.reactionTimer === 0) {
+            playerEyes.reaction = 'idle';
+          }
+        }
+        if (input.dragging || input.holdingMeter) {
+          playerEyes.reaction = 'aim';
+        }
+        playerEyes.blinkTimer -= dt;
+        if (playerEyes.blinkTimer <= 0 && playerEyes.blinkProgress === 0) {
+          playerEyes.blinkProgress = 0.05;
+          playerEyes.blinkTimer = 2.1 + Math.random() * 3.4;
+        } else if (playerEyes.blinkProgress > 0) {
+          playerEyes.blinkProgress += dt * 9.5;
+          if (playerEyes.blinkProgress >= 1.8) {
+            playerEyes.blinkProgress = 0;
+          }
+        }
+
+        const targetX = ball.inFlight ? ball.x : court.hoopX;
+        const targetY = ball.inFlight ? ball.y : court.hoopY;
+        const lookAngle = Math.atan2(targetY - (court.floorY - 94), targetX - player.x);
+        playerEyes.lookX += (Math.cos(lookAngle) - playerEyes.lookX) * Math.min(1, dt * 10);
+        playerEyes.lookY += (Math.sin(lookAngle) - playerEyes.lookY) * Math.min(1, dt * 10);
+
+        for (const s of crowd) {
+          if (s.cheerBoost > 0) {
+            s.cheerBoost = Math.max(0, s.cheerBoost - dt * 0.95);
+          }
+          if (s.eatsPopcorn) {
+            s.snackTimer -= dt;
+            if (s.snackTimer <= 0 && s.snackAnim === 0 && s.cheerBoost < 0.45) {
+              s.snackAnim = 1.0;
+              s.snackTimer = 2.2 + Math.random() * 4.2;
+            }
+            if (s.snackAnim > 0) {
+              const prev = s.snackAnim;
+              s.snackAnim = Math.max(0, s.snackAnim - dt * 1.15);
+              if (prev > 0.52 && s.snackAnim <= 0.52 && Math.random() < 0.35) {
+                const kx = s.x + (Math.random() - 0.5) * 14 * s.scale;
+                const ky = s.y + 6;
+                spawnPopcornKernel(kx, ky, player.vx * 0.02, -32);
+              }
+            }
+          } else if (s.drinksCola) {
+            s.sipTimer -= dt;
+            if (s.sipTimer <= 0 && s.sipAnim === 0 && s.cheerBoost < 0.5) {
+              s.sipAnim = 1.0;
+              s.sipTimer = 2.6 + Math.random() * 4.6;
+            }
+            if (s.sipAnim > 0) {
+              s.sipAnim = Math.max(0, s.sipAnim - dt * 0.9);
+            }
+            const sipLift = s.sipAnim > 0 ? Math.sin(s.sipAnim * Math.PI) : 0;
+            const cupX = s.x + 7 * s.scale;
+            const cupY = s.y + 22 - sipLift * 18;
+            const fizzChance = sipLift > 0.25 ? 0.14 : 0.035;
+            if (Math.random() < fizzChance) {
+              spawnSodaBubble(cupX, cupY - 12 * s.scale, Math.random() < 0.25);
+            }
+          }
+          if (s.chantsGoBob) {
+            if (s.chantLife > 0) {
+              s.chantLife = Math.max(0, s.chantLife - dt);
+            } else {
+              s.chantTimer -= dt;
+              if (s.chantTimer <= 0) {
+                s.chantMaxLife = 1.5;
+                s.chantLife = s.chantMaxLife;
+                s.chantTimer = 3.2 + Math.random() * 5.2;
+              }
+            }
+          }
+        }
+
+        state.rushActive = state.phase === 'playing' && state.gameTime <= 15;
+        const moveEnabled = state.movingHoop || state.rushActive;
+        if (moveEnabled && state.phase === 'playing') {
+          const speed = state.rushActive ? 2.4 : 1.35;
+          const amp = state.rushActive ? 115 : 85;
+          court.hoopMovePhase += dt * speed;
+          court.hoopX = court.hoopBaseX + Math.sin(court.hoopMovePhase) * amp;
+          syncNetToHoop();
+        } else if (!moveEnabled && state.phase === 'playing') {
+          court.hoopX += (court.hoopBaseX - court.hoopX) * Math.min(1, dt * 8);
+          syncNetToHoop();
+        }
+
+        if (input.holdingMeter && state.phase === 'playing' && !ball.inFlight) {
+          input.meter += input.meterDir * dt * 0.92;
+          if (input.meter >= 1) {
+            input.meter = 1;
+            input.meterDir = -1;
+          } else if (input.meter <= 0.05) {
+            input.meter = 0.05;
+            input.meterDir = 1;
+          }
+        }
+
+        if (!ball.inFlight) {
+          const bob = Math.sin(performance.now() * 0.005) * 3;
+          ball.x = player.x + 26 * player.facing;
+          ball.y = court.floorY - 92 + bob;
+          ball.angle += player.vx * dt * 0.015;
+        } else {
+          const gravity = 980;
+          ball.vy += gravity * dt;
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+          ball.angle += ball.spin * dt;
+
+          ball.trail.push({ x: ball.x, y: ball.y });
+          if (ball.trail.length > 10) ball.trail.shift();
+
+          if (ball.x - ball.radius < 16) {
+            ball.x = 16 + ball.radius;
+            ball.vx = Math.abs(ball.vx) * 0.72;
+            sound.playBounce(0.45);
+          } else if (ball.x + ball.radius > WORLD.width - 16) {
+            ball.x = WORLD.width - 16 - ball.radius;
+            ball.vx = -Math.abs(ball.vx) * 0.72;
+            sound.playBounce(0.45);
+          }
+
+          const bbX = court.hoopX + court.rimWidth / 2 + 16;
+          collideCircleSegment(
+            ball.x, ball.y, ball.radius,
+            bbX, court.backboardTop, bbX, court.backboardBottom,
+            0.78, false
+          );
+
+          const leftRimX = court.hoopX - court.rimWidth / 2;
+          const rightRimX = court.hoopX + court.rimWidth / 2;
+          collideCircleSegment(
+            ball.x, ball.y, ball.radius,
+            leftRimX, court.hoopY, leftRimX + 2, court.hoopY,
+            0.72, true
+          );
+          collideCircleSegment(
+            ball.x, ball.y, ball.radius,
+            rightRimX - 2, court.hoopY, rightRimX, court.hoopY,
+            0.72, true
+          );
+
+          if (ball.y < court.hoopY - 4 && ball.x > leftRimX - 6 && ball.x < rightRimX + 6) {
+            ball.passedRimTop = true;
+          }
+
+          if (
+            ball.passedRimTop &&
+            !ball.scoredThisShot &&
+            ball.vy > 0 &&
+            ball.y >= court.hoopY + 6 &&
+            ball.x > leftRimX + 4 &&
+            ball.x < rightRimX - 4
+          ) {
+            ball.scoredThisShot = true;
+            const zone = getShotZone(ball.shotOriginX);
+            const isFive = zone.points === 5;
+            const isFour = zone.points === 4;
+            const isThree = zone.points === 3;
+            const isSwish = !ball.hitRimThisShot;
+            const basePts = zone.points;
+            const swishBonus = isSwish ? 1 : 0;
+
+            state.streak += 1;
+            const mult = getMultiplier();
+            const points = (basePts + swishBonus) * mult;
+            state.score += points;
+            if (isSwish) state.swishes += 1;
+
+            if (state.score > highScore) {
+              highScore = state.score;
+              try {
+                localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+              } catch (_) {}
+            }
+
+            state.shotClock = 14.0;
+            state.flashAlpha = isFive ? 0.34 : (isFour ? 0.28 : (isSwish ? 0.22 : 0.1));
+            if (isFive) state.screenShake = Math.max(state.screenShake, 8.5);
+            else if (isFour) state.screenShake = Math.max(state.screenShake, 6.5);
+
+            impulseNet(ball.x, ball.vy);
+            setPlayerReaction('score', isFive ? 2.0 : (isFour ? 1.75 : (isSwish ? 1.45 : 1.1)));
+            player.hatBounce = Math.min(1.4, 0.75 + state.streak * 0.12);
+            player.hatVel += (Math.random() > 0.5 ? 1 : -1) * 2.6;
+            triggerCrowdCheer(isFive ? 2.25 : (isFour ? 1.8 : (isSwish ? 1.35 : 0.95)));
+            if (isFive) {
+              for (const s of crowd) {
+                if (s.eatsPopcorn && Math.random() < 0.92) {
+                  spawnPopcornKernel(s.x, s.y + 4, (Math.random() - 0.5) * 130, -145);
+                } else if (s.drinksCola && Math.random() < 0.92) {
+                  spawnSodaBubble(s.x + 7 * s.scale, s.y + 8, true);
+                }
+              }
+              sound.playFivePointFanfare(state.streak);
+              if (isSwish) sound.playSwish();
+              spawnParticles(court.hoopX, court.hoopY + 26, 36, '#22d3ee');
+              spawnPopup(`5-POINTER! +${points}`, court.hoopX, court.hoopY - 38, '#22d3ee');
+            } else if (isFour) {
+              for (const s of crowd) {
+                if (s.eatsPopcorn && Math.random() < 0.7) {
+                  spawnPopcornKernel(s.x, s.y + 4, (Math.random() - 0.5) * 90, -110);
+                } else if (s.drinksCola && Math.random() < 0.75) {
+                  spawnSodaBubble(s.x + 7 * s.scale, s.y + 8, true);
+                }
+              }
+              sound.playFourPointChime(state.streak);
+              if (isSwish) sound.playSwish();
+              spawnParticles(court.hoopX, court.hoopY + 26, 26, '#e879f9');
+              spawnPopup(`4-POINTER! +${points}`, court.hoopX, court.hoopY - 34, '#e879f9');
+            } else if (isSwish) {
+              sound.playSwish();
+              spawnParticles(court.hoopX, court.hoopY + 26, 18, '#34d399');
+              spawnPopup(`SWISH +${points}`, court.hoopX, court.hoopY - 30, '#34d399');
+            } else {
+              sound.playScoreChime(state.streak);
+              spawnParticles(court.hoopX, court.hoopY + 26, 12, '#fbbf24');
+              spawnPopup(`${isThree ? '3PT' : 'BUCKET'} +${points}`, court.hoopX, court.hoopY - 30, '#fbbf24');
+            }
+          }
+
+          if (ball.y + ball.radius > court.floorY) {
+            ball.y = court.floorY - ball.radius;
+            const impact = Math.abs(ball.vy) / 600;
+            ball.vy = -ball.vy * 0.68;
+            ball.vx *= 0.84;
+            ball.spin = ball.vx * 0.03;
+            if (impact > 0.12) sound.playBounce(impact);
+
+            if (Math.abs(ball.vy) < 95 && Math.abs(ball.vx) < 75) {
+              if (!ball.scoredThisShot && state.phase === 'playing') {
+                state.streak = 0;
+                setPlayerReaction('miss', 0.95);
+              }
+              resetBallToPlayer();
+            }
+          }
+        }
+
+        for (let r = 1; r <= NET_ROWS; r++) {
+          for (let c = 0; c <= NET_COLS; c++) {
+            const node = netNodes[r][c];
+            const rest = netRest[r][c];
+            const k = 120;
+            const damp = 0.86;
+            node.vx += (rest.x - node.x) * k * dt;
+            node.vy += (rest.y - node.y) * k * dt;
+            node.vx *= damp;
+            node.vy *= damp;
+            node.x += node.vx * dt;
+            node.y += node.vy * dt;
+          }
+        }
+
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const p = popups[i];
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) popups.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.vy += 420 * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = popcornKernels.length - 1; i >= 0; i--) {
+          const k = popcornKernels[i];
+          k.vy += 210 * dt;
+          k.vx *= 0.99;
+          k.x += k.vx * dt;
+          k.y += k.vy * dt;
+          k.rot += k.vRot * dt;
+          k.life -= dt;
+          if (k.life <= 0 || k.y > court.floorY - 6) popcornKernels.splice(i, 1);
+        }
+        for (let i = sodaBubbles.length - 1; i >= 0; i--) {
+          const b = sodaBubbles[i];
+          b.x += Math.sin(performance.now() * 0.012 + i) * 10 * dt + b.vx * dt;
+          b.y += b.vy * dt;
+          b.life -= dt;
+          if (b.life <= 0) sodaBubbles.splice(i, 1);
+        }
+
+        state.screenShake = Math.max(0, state.screenShake - dt * 18);
+        state.flashAlpha = Math.max(0, state.flashAlpha - dt * 0.75);
+
+        if (state.phase === 'playing') {
+          state.gameTime = Math.max(0, state.gameTime - dt);
+          state.shotClock -= dt;
+          if (state.shotClock <= 0) {
+            state.shotClock = 14.0;
+            state.streak = 0;
+            spawnPopup('SHOT CLOCK', player.x, court.floorY - 130, '#f87171');
+            if (ball.inFlight && !ball.scoredThisShot) {
+              resetBallToPlayer();
+            }
+          }
+          if (state.gameTime <= 0) {
+            endGame();
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. RENDERING
+      // =========================================================================
+      function drawTrajectoryPreview() {
+        let vx = 0;
+        let vy = 0;
+        let hasPreview = false;
+
+        if (input.dragging) {
+          const vel = computeLaunchVelocityFromDrag();
+          if (vel) {
+            vx = vel.vx;
+            vy = vel.vy;
+            hasPreview = true;
+          }
+        } else if (input.holdingMeter) {
+          const vel = computeLaunchVelocityFromMeter(input.meter);
+          vx = vel.vx;
+          vy = vel.vy;
+          hasPreview = true;
+        }
+
+        if (!hasPreview) return;
+
+        const zone = getShotZone(player.x);
+        const gravity = 980;
+        ctx.save();
+        for (let i = 1; i <= 14; i++) {
+          const t = i * 0.065;
+          const px = ball.x + vx * t;
+          const py = ball.y + vy * t + 0.5 * gravity * t * t;
+          if (py > court.floorY) break;
+          const alpha = Math.max(0.12, 1 - i / 15);
+          ctx.fillStyle = zone.color;
+          ctx.globalAlpha = alpha * 0.88;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5 - i * 0.16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawCourt() {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, court.floorY);
+        bgGrad.addColorStop(0, '#090d1a');
+        bgGrad.addColorStop(0.55, '#111827');
+        bgGrad.addColorStop(1, '#1f2937');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, WORLD.width, court.floorY);
+
+        const nowSec = performance.now() * 0.001;
+        const rowDefs = [
+          { y: 126, seatH: 38, deckY: 162, deckH: 24, rowIdx: 0 },
+          { y: 212, seatH: 44, deckY: 254, deckH: 28, rowIdx: 1 },
+          { y: 314, seatH: 52, deckY: 364, deckH: 34, rowIdx: 2 },
+        ];
+
+        rowDefs.forEach((rd) => {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, rd.deckY, WORLD.width, rd.deckH);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+          ctx.fillRect(0, rd.deckY, WORLD.width, 2);
+
+          for (const s of crowd) {
+            if (s.row !== rd.rowIdx) continue;
+            const cheer = s.cheerBoost;
+            const idleBob = Math.sin(nowSec * s.bobSpeed + s.phase) * (1.8 + cheer * 4.5);
+            const jumpOffset = cheer > 0 ? Math.abs(Math.sin(nowSec * 11 + s.phase)) * cheer * 9 : 0;
+            const sy = s.y - jumpOffset;
+
+            ctx.save();
+            ctx.translate(s.x, sy);
+            ctx.scale(s.scale, s.scale);
+
+            ctx.fillStyle = s.seatColor;
+            ctx.beginPath();
+            ctx.roundRect(-16, 6, 32, s.seatH - 6, 5);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            ctx.fillRect(-16, s.seatH - 8, 32, 8);
+
+            if (cheer > 0.12 && s.raisesArms) {
+              const wave = Math.sin(nowSec * 14 + s.phase) * 0.35;
+              ctx.strokeStyle = s.shirt;
+              ctx.lineWidth = 6;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(-10, 14 + idleBob);
+              ctx.lineTo(-18 + wave * 12, -14 + idleBob);
+              ctx.moveTo(10, 14 + idleBob);
+              ctx.lineTo(18 - wave * 12, -14 + idleBob);
+              ctx.stroke();
+            }
+
+            ctx.fillStyle = s.shirt;
+            ctx.beginPath();
+            ctx.roundRect(-13, 10 + idleBob, 26, 26, 7);
+            ctx.fill();
+
+            if (s.wearsJerseyNumber) {
+              const fanNum = getCrowdJerseyNumber();
+              ctx.save();
+              ctx.font = '700 10.5px "Chakra Petch", sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+              ctx.fillText(fanNum, 0.7, 24.5 + idleBob);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(fanNum, 0, 23.8 + idleBob);
+              ctx.restore();
+            }
+
+            const headY = -2 + idleBob;
+            ctx.fillStyle = s.skin;
+            ctx.beginPath();
+            ctx.arc(0, headY, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = s.hair;
+            ctx.beginPath();
+            ctx.arc(0, headY - 2.5, 9.5, Math.PI * 0.95, Math.PI * 2.05);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(3.5, headY + 0.5, 1.5, 0, Math.PI * 2);
+            ctx.arc(-2.5, headY + 0.5, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (s.hasGlasses) {
+              ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+              ctx.lineWidth = 1.1;
+              ctx.strokeRect(-5.5, headY - 1.5, 5.5, 4.2);
+              ctx.strokeRect(0.8, headY - 1.5, 5.5, 4.2);
+            }
+
+            if (s.eatsPopcorn) {
+              const snackLift = s.snackAnim > 0 ? Math.sin(s.snackAnim * Math.PI) : 0;
+              const bucketX = 2;
+              const bucketY = 23 + idleBob - snackLift * 14;
+
+              ctx.save();
+              ctx.translate(bucketX, bucketY);
+              ctx.rotate(-snackLift * 0.25);
+              ctx.fillStyle = '#fef3c7';
+              ctx.beginPath();
+              ctx.moveTo(-7, -5);
+              ctx.lineTo(7, -5);
+              ctx.lineTo(5.5, 8);
+              ctx.lineTo(-5.5, 8);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = s.bucketColor;
+              ctx.fillRect(-5.2, -5, 2.6, 13);
+              ctx.fillRect(0, -5, 2.6, 13);
+              ctx.fillRect(4.2, -5, 2.2, 13);
+
+              ctx.fillStyle = '#fffbeb';
+              ctx.beginPath();
+              ctx.arc(-4.5, -6, 3.2, 0, Math.PI * 2);
+              ctx.arc(0, -7.2, 3.8, 0, Math.PI * 2);
+              ctx.arc(4.5, -5.8, 3.1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+
+              const handX = bucketX + (1 - snackLift) * 2;
+              const handY = bucketY - 4 - snackLift * 10;
+              ctx.strokeStyle = s.skin;
+              ctx.lineWidth = 4.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(bucketX + 2, bucketY + 1);
+              ctx.lineTo(handX, handY);
+              ctx.stroke();
+            } else if (s.drinksCola) {
+              const sipLift = s.sipAnim > 0 ? Math.sin(s.sipAnim * Math.PI) : 0;
+              const cupX = 7;
+              const cupY = 22 - sipLift * 18;
+
+              ctx.save();
+              ctx.translate(cupX, cupY);
+              ctx.rotate(-sipLift * 0.58);
+
+              ctx.strokeStyle = '#f8fafc';
+              ctx.lineWidth = 2.2;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(1.5, -6);
+              ctx.lineTo(5.5, -18);
+              ctx.stroke();
+
+              ctx.fillStyle = '#dc2626';
+              ctx.beginPath();
+              ctx.moveTo(-6.5, -5);
+              ctx.lineTo(6.5, -5);
+              ctx.lineTo(5, 9);
+              ctx.lineTo(-5, 9);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(-5.6, 1.5);
+              ctx.quadraticCurveTo(0, -1.8, 5.6, 2.2);
+              ctx.stroke();
+
+              ctx.fillStyle = '#e2e8f0';
+              ctx.beginPath();
+              ctx.roundRect(-7.5, -7.8, 15, 3.6, 1.8);
+              ctx.fill();
+              ctx.restore();
+
+              ctx.strokeStyle = s.shirt;
+              ctx.lineWidth = 4.6;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(9, 15 + idleBob);
+              ctx.lineTo(cupX, cupY + 3);
+              ctx.stroke();
+            }
+
+            if (s.chantsGoBob && s.chantLife > 0) {
+              const progress = 1 - s.chantLife / s.chantMaxLife;
+              const fade = progress < 0.18 ? progress / 0.18 : progress > 0.75 ? (1 - progress) / 0.25 : 1;
+              const floatY = headY - 22 - progress * 8;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+              ctx.font = '700 10.5px "Chakra Petch", sans-serif';
+              const text = 'Go Bob';
+              const tw = ctx.measureText(text).width;
+              const bw = tw + 12;
+              const bh = 18;
+              const bx = -bw / 2;
+              const by = floatY - bh / 2;
+
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.roundRect(bx, by, bw, bh, 7);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(-3.5, by + bh);
+              ctx.lineTo(0, by + bh + 5);
+              ctx.lineTo(3.5, by + bh);
+              ctx.closePath();
+              ctx.fill();
+
+              ctx.fillStyle = '#fef08a';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(text, 0, floatY + 0.5);
+              ctx.restore();
+            }
+
+            ctx.restore();
+          }
+        });
+
+        const haze = ctx.createLinearGradient(0, 340, 0, court.floorY);
+        haze.addColorStop(0, 'rgba(15, 23, 42, 0.05)');
+        haze.addColorStop(1, 'rgba(15, 23, 42, 0.52)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, 340, WORLD.width, court.floorY - 340);
+
+        const spot = ctx.createRadialGradient(court.hoopBaseX - 160, 40, 20, court.hoopBaseX - 160, 120, 460);
+        spot.addColorStop(0, state.rushActive ? 'rgba(244, 63, 94, 0.22)' : 'rgba(251, 146, 60, 0.16)');
+        spot.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, WORLD.width, court.floorY);
+
+        const woodGrad = ctx.createLinearGradient(0, court.floorY, 0, WORLD.height);
+        woodGrad.addColorStop(0, '#d99b52');
+        woodGrad.addColorStop(1, '#b57432');
+        ctx.fillStyle = woodGrad;
+        ctx.fillRect(0, court.floorY, WORLD.width, WORLD.height - court.floorY);
+
+        ctx.strokeStyle = 'rgba(92, 48, 12, 0.24)';
+        ctx.lineWidth = 1;
+        for (let y = court.floorY + 12; y < WORLD.height; y += 14) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(WORLD.width, y);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.35)';
+        ctx.fillRect(court.keyLeft, court.floorY, court.keyRight - court.keyLeft, WORLD.height - court.floorY);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, court.floorY + 2);
+        ctx.lineTo(WORLD.width, court.floorY + 2);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.setLineDash([8, 8]);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(court.threePointX, court.floorY - 6);
+        ctx.lineTo(court.threePointX, court.floorY - 126);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.8)';
+        ctx.beginPath();
+        ctx.moveTo(court.fourPointX, court.floorY - 6);
+        ctx.lineTo(court.fourPointX, court.floorY - 156);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.88)';
+        ctx.beginPath();
+        ctx.moveTo(court.fivePointX, court.floorY - 6);
+        ctx.lineTo(court.fivePointX, court.floorY - 186);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.font = '700 12px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.92)';
+        ctx.fillText('5PT', court.fivePointX, court.floorY - 194);
+        ctx.fillStyle = 'rgba(232, 121, 249, 0.92)';
+        ctx.fillText('4PT', court.fourPointX, court.floorY - 164);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.92)';
+        ctx.fillText('3PT', court.threePointX, court.floorY - 134);
+        ctx.restore();
+      }
+
+      function drawHoop() {
+        const leftRimX = court.hoopX - court.rimWidth / 2;
+        const rightRimX = court.hoopX + court.rimWidth / 2;
+        const bbX = rightRimX + 16;
+
+        ctx.save();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(bbX + 26, court.floorY + 2);
+        ctx.lineTo(bbX + 26, court.backboardTop + 56);
+        ctx.lineTo(bbX + 6, court.backboardTop + 56);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.88)';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(bbX - 4, court.backboardTop, 12, court.backboardBottom - court.backboardTop, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+        ctx.lineWidth = 2;
+        for (let r = 0; r < NET_ROWS; r++) {
+          for (let c = 0; c <= NET_COLS; c++) {
+            const n1 = netNodes[r][c];
+            const n2 = netNodes[r + 1][c];
+            ctx.beginPath();
+            ctx.moveTo(n1.x, n1.y);
+            ctx.lineTo(n2.x, n2.y);
+            ctx.stroke();
+          }
+        }
+        for (let r = 1; r <= NET_ROWS; r++) {
+          ctx.beginPath();
+          for (let c = 0; c <= NET_COLS; c++) {
+            const n = netNodes[r][c];
+            if (c === 0) ctx.moveTo(n.x, n.y);
+            else ctx.lineTo(n.x, n.y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(leftRimX, court.hoopY);
+        ctx.lineTo(rightRimX, court.hoopY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(leftRimX, court.hoopY, court.rimRadius, 0, Math.PI * 2);
+        ctx.arc(rightRimX, court.hoopY, court.rimRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPlayerCharacter(targetCtx, options = {}) {
+        const {
+          scale = 1,
+          shotAnim = player.shotAnim,
+          hairSpring = player.hairSpring,
+          hatSpring = player.hatSpring,
+          hatBounce = player.hatBounce,
+          stride = Math.sin(player.x * 0.06) * (Math.abs(player.vx) > 10 ? 9 : 0),
+          reaction = playerEyes.reaction,
+          blinkProgress = playerEyes.blinkProgress,
+          lookX = playerEyes.lookX,
+          lookY = playerEyes.lookY,
+          streak = state.streak,
+          showShadow = true,
+        } = options;
+
+        targetCtx.save();
+        targetCtx.scale(scale, scale);
+
+        if (showShadow) {
+          targetCtx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          targetCtx.beginPath();
+          targetCtx.ellipse(0, 2, 28, 7, 0, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        targetCtx.strokeStyle = '#fde68a';
+        targetCtx.lineWidth = 7.5;
+        targetCtx.lineCap = 'round';
+        targetCtx.beginPath();
+        targetCtx.moveTo(-7, -36);
+        targetCtx.lineTo(-9 + stride, -8);
+        targetCtx.moveTo(7, -36);
+        targetCtx.lineTo(9 - stride, -8);
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = wardrobe.shortsColor;
+        targetCtx.beginPath();
+        targetCtx.roundRect(-16, -45, 32, 17, 6);
+        targetCtx.fill();
+        targetCtx.strokeStyle = wardrobe.topAccent;
+        targetCtx.lineWidth = 1.6;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-14, -30);
+        targetCtx.lineTo(-5, -30);
+        targetCtx.moveTo(5, -30);
+        targetCtx.lineTo(14, -30);
+        targetCtx.stroke();
+
+        const drawShoe = (sx, sy) => {
+          targetCtx.save();
+          targetCtx.translate(sx, sy);
+          targetCtx.fillStyle = wardrobe.shoeColor;
+          const h = wardrobe.shoeStyle === 'high' ? 10 : wardrobe.shoeStyle === 'runner' ? 7.5 : 6.5;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-6, -h + 2, 16, h, 3.5);
+          targetCtx.fill();
+          targetCtx.fillStyle = '#f8fafc';
+          targetCtx.fillRect(-5, 0, 15, 3);
+          if (wardrobe.shoeStyle === 'runner') {
+            targetCtx.fillStyle = wardrobe.topColor;
+            targetCtx.fillRect(-2, -h + 4, 8, 2.5);
+          }
+          targetCtx.restore();
+        };
+        drawShoe(-10 + stride, -5);
+        drawShoe(8 - stride, -5);
+
+        if (wardrobe.topStyle === 'neon') {
+          targetCtx.save();
+          targetCtx.shadowColor = wardrobe.topColor;
+          targetCtx.shadowBlur = 12;
+          targetCtx.fillStyle = wardrobe.topColor;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-17, -76, 34, 42, 9);
+          targetCtx.fill();
+          targetCtx.restore();
+        } else {
+          targetCtx.fillStyle = wardrobe.topColor;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-17, -76, 34, 42, 9);
+          targetCtx.fill();
+        }
+
+        if (wardrobe.topStyle === 'retro') {
+          targetCtx.fillStyle = wardrobe.topAccent;
+          targetCtx.fillRect(-17, -64, 34, 5);
+          targetCtx.fillRect(-17, -50, 34, 4);
+        } else if (wardrobe.topStyle === 'tank') {
+          targetCtx.strokeStyle = wardrobe.topAccent;
+          targetCtx.lineWidth = 2.5;
+          targetCtx.strokeRect(-15, -74, 30, 38);
+        } else if (wardrobe.topStyle === 'hoodie') {
+          targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+          targetCtx.lineWidth = 2;
+          targetCtx.beginPath();
+          targetCtx.moveTo(-4, -76);
+          targetCtx.lineTo(-4, -56);
+          targetCtx.moveTo(4, -76);
+          targetCtx.lineTo(4, -56);
+          targetCtx.stroke();
+        }
+
+        targetCtx.save();
+        targetCtx.font = '700 16px "Chakra Petch", sans-serif';
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'middle';
+        targetCtx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+        targetCtx.lineWidth = 3;
+        targetCtx.strokeText(wardrobe.jerseyNumber, 0, -54);
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.fillText(wardrobe.jerseyNumber, 0, -54);
+        targetCtx.restore();
+
+        targetCtx.fillStyle = '#fde68a';
+        targetCtx.beginPath();
+        targetCtx.arc(0, -94, 15.5, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        targetCtx.save();
+        targetCtx.translate(-2, -104);
+        targetCtx.rotate(hairSpring * 0.45);
+        targetCtx.fillStyle = '#3b1d0e';
+        targetCtx.beginPath();
+        targetCtx.moveTo(-16, 8);
+        targetCtx.quadraticCurveTo(-19, -12, -2, -14);
+        targetCtx.quadraticCurveTo(15, -14, 17, 2);
+        targetCtx.lineTo(13, 5);
+        targetCtx.quadraticCurveTo(7, -4, -1, -2);
+        targetCtx.quadraticCurveTo(-9, 1, -13, 13);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(-12, 2);
+        targetCtx.quadraticCurveTo(-24 - Math.abs(hairSpring) * 14, -4 + hairSpring * 18, -20, 12);
+        targetCtx.quadraticCurveTo(-14, 12, -11, 8);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+
+        if (wardrobe.hat === 'santa') {
+          targetCtx.save();
+          const festiveLift = hatBounce * 4.5 + (streak >= 3 ? Math.sin(performance.now() * 0.011) * 1.4 : 0);
+          targetCtx.translate(0, -104.5 - festiveLift);
+          targetCtx.rotate(hatSpring * 0.35);
+
+          const crownGrad = targetCtx.createLinearGradient(-22, -34, 14, 4);
+          crownGrad.addColorStop(0, '#991b1b');
+          crownGrad.addColorStop(0.55, '#dc2626');
+          crownGrad.addColorStop(1, '#ef4444');
+          targetCtx.fillStyle = crownGrad;
+          targetCtx.beginPath();
+          targetCtx.moveTo(-15.5, 1);
+          targetCtx.bezierCurveTo(
+            -26 - Math.abs(hatSpring) * 12,
+            -18 + hatSpring * 18,
+            -34 - hatSpring * 14,
+            -6 + hatSpring * 26,
+            -31 - hatSpring * 12,
+            5 + hatSpring * 22
+          );
+          targetCtx.quadraticCurveTo(
+            -22 - hatSpring * 8,
+            -4 + hatSpring * 12,
+            15.5,
+            1
+          );
+          targetCtx.closePath();
+          targetCtx.fill();
+
+          const pomX = -31 - hatSpring * 12;
+          const pomY = 3 + hatSpring * 22;
+          targetCtx.fillStyle = '#f8fafc';
+          targetCtx.beginPath();
+          targetCtx.arc(pomX, pomY, 5.6, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+
+          if (streak >= 3 || hatBounce > 0.25) {
+            targetCtx.save();
+            targetCtx.translate(pomX - 1, pomY - 2);
+            targetCtx.strokeStyle = '#fef08a';
+            targetCtx.lineWidth = 1.4;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-4.5, 0);
+            targetCtx.lineTo(4.5, 0);
+            targetCtx.moveTo(0, -4.5);
+            targetCtx.lineTo(0, 4.5);
+            targetCtx.stroke();
+            targetCtx.restore();
+          }
+
+          targetCtx.fillStyle = '#f8fafc';
+          targetCtx.beginPath();
+          targetCtx.roundRect(-16.5, -3.5, 33, 7.2, 3.6);
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+          targetCtx.lineWidth = 1;
+          targetCtx.stroke();
+          targetCtx.restore();
+        } else if (wardrobe.hat === 'headband') {
+          targetCtx.fillStyle = wardrobe.topColor;
+          targetCtx.fillRect(-14.5, -104, 29, 5.5);
+        } else if (wardrobe.hat === 'beanie') {
+          targetCtx.save();
+          targetCtx.translate(0, -103);
+          targetCtx.rotate(hatSpring * 0.2);
+          targetCtx.fillStyle = wardrobe.topColor;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, 15.5, Math.PI, 0);
+          targetCtx.fill();
+          targetCtx.fillStyle = wardrobe.topAccent;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-16, -4, 32, 6.5, 3);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.arc(0, -17.5, 4.8, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+        } else if (wardrobe.hat === 'cap') {
+          targetCtx.save();
+          targetCtx.translate(0, -103);
+          targetCtx.rotate(hatSpring * 0.2);
+          targetCtx.fillStyle = wardrobe.topColor;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, 15, Math.PI, 0);
+          targetCtx.fill();
+          targetCtx.fillRect(-2, -3, 24, 4.5);
+          targetCtx.restore();
+        }
+
+        const blinkFactor =
+          blinkProgress === 0
+            ? 1
+            : Math.max(0.08, Math.abs(Math.cos(blinkProgress * Math.PI)));
+        const eyePositions = [-3.5, 7.5];
+        const eyeRadiusX = reaction === 'score' ? 5.2 : 4.7;
+        const eyeRadiusY = (reaction === 'score' ? 5.4 : 4.6) * blinkFactor;
+
+        eyePositions.forEach((ex, idx) => {
+          const ey = -93.5;
+
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.beginPath();
+          targetCtx.ellipse(ex, ey, eyeRadiusX, Math.max(1.2, eyeRadiusY), 0, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.strokeStyle = '#0f172a';
+          targetCtx.lineWidth = 1.2;
+          targetCtx.stroke();
+
+          if (blinkFactor > 0.22) {
+            const px = ex + lookX * 2.1;
+            const py = ey + lookY * 1.9;
+            targetCtx.fillStyle = '#0f172a';
+            targetCtx.beginPath();
+            targetCtx.arc(px, py, reaction === 'aim' ? 2.1 : 2.5, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.beginPath();
+            targetCtx.arc(px - 0.8, py - 0.9, 0.95, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+
+          targetCtx.strokeStyle = '#0f172a';
+          targetCtx.lineWidth = 2.1;
+          targetCtx.lineCap = 'round';
+          targetCtx.beginPath();
+          if (reaction === 'aim' || reaction === 'shoot') {
+            const tilt = idx === 0 ? 1.8 : -2.2;
+            targetCtx.moveTo(ex - 4.5, ey - 6.2 + tilt);
+            targetCtx.lineTo(ex + 4.5, ey - 6.2 - tilt);
+          } else if (reaction === 'score') {
+            targetCtx.arc(ex, ey - 5.2, 4.2, Math.PI * 1.15, Math.PI * 1.85);
+          } else if (reaction === 'miss') {
+            const tilt = idx === 0 ? -2.2 : 1.6;
+            targetCtx.moveTo(ex - 4.2, ey - 5.5 + tilt);
+            targetCtx.lineTo(ex + 4.2, ey - 5.5 - tilt);
+          } else {
+            targetCtx.moveTo(ex - 4, ey - 6.2);
+            targetCtx.lineTo(ex + 4, ey - 6.2);
+          }
+          targetCtx.stroke();
+        });
+
+        targetCtx.strokeStyle = '#7c2d12';
+        targetCtx.lineWidth = 1.8;
+        targetCtx.beginPath();
+        if (reaction === 'score') {
+          targetCtx.arc(3, -84.5, 4.2, 0.15 * Math.PI, 0.85 * Math.PI);
+        } else if (reaction === 'miss') {
+          targetCtx.arc(3, -81.5, 3.6, 1.15 * Math.PI, 1.85 * Math.PI);
+        } else {
+          targetCtx.moveTo(0.5, -83.5);
+          targetCtx.lineTo(6.5, -83.5);
+        }
+        targetCtx.stroke();
+
+        targetCtx.strokeStyle = wardrobe.topStyle === 'hoodie' ? wardrobe.topColor : '#fde68a';
+        targetCtx.lineWidth = 7;
+        targetCtx.beginPath();
+        targetCtx.moveTo(10, -68);
+        targetCtx.lineTo(24, -86 - shotAnim * 18);
+        targetCtx.stroke();
+
+        targetCtx.restore();
+      }
+
+      function drawPlayer() {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.scale(player.facing, 1);
+        drawPlayerCharacter(ctx);
+        ctx.restore();
+      }
+
+      function drawBall() {
+        drawCustomizedBall(ctx, ball.x, ball.y, ball.radius, ball.angle, ball.trail);
+      }
+
+      function drawCustomizedBall(targetCtx, bx, by, radius, angle, trail = []) {
+        const trailRgb = hexToRgb(wardrobe.ballLight) || { r: 251, g: 146, b: 60 };
+        for (let i = 0; i < trail.length; i++) {
+          const t = trail[i];
+          const ratio = (i + 1) / trail.length;
+          targetCtx.fillStyle = `rgba(${trailRgb.r}, ${trailRgb.g}, ${trailRgb.b}, ${ratio * 0.28})`;
+          targetCtx.beginPath();
+          targetCtx.arc(t.x, t.y, radius * ratio * 0.78, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+
+        targetCtx.save();
+        targetCtx.translate(bx, by);
+        targetCtx.rotate(angle);
+
+        if (wardrobe.ballStyle === 'glow') {
+          targetCtx.shadowColor = wardrobe.ballLight;
+          targetCtx.shadowBlur = 14;
+        }
+
+        const grad = targetCtx.createRadialGradient(-radius * 0.28, -radius * 0.28, radius * 0.15, 0, 0, radius);
+        grad.addColorStop(0, wardrobe.ballLight);
+        grad.addColorStop(0.75, wardrobe.ballColor);
+        grad.addColorStop(1, wardrobe.ballDark);
+        targetCtx.fillStyle = grad;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, radius, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.shadowBlur = 0;
+
+        if (wardrobe.ballStyle === 'stripe') {
+          targetCtx.fillStyle = wardrobe.ballSeam;
+          targetCtx.fillRect(-radius, -radius * 0.22, radius * 2, radius * 0.44);
+        } else if (wardrobe.ballStyle === 'galaxy') {
+          targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          targetCtx.lineWidth = 2;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, radius * 0.45, 0.2, 2.8);
+          targetCtx.stroke();
+        }
+
+        targetCtx.strokeStyle = wardrobe.ballSeam;
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-radius, 0);
+        targetCtx.lineTo(radius, 0);
+        targetCtx.moveTo(0, -radius);
+        targetCtx.lineTo(0, radius);
+        targetCtx.stroke();
+
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, radius * 0.68, -0.9, 0.9);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, radius * 0.68, Math.PI - 0.9, Math.PI + 0.9);
+        targetCtx.stroke();
+
+        targetCtx.restore();
+      }
+
+      function hexToRgb(hex) {
+        if (!hex || typeof hex !== 'string') return null;
+        const clean = hex.replace('#', '');
+        if (clean.length !== 6) return null;
+        const num = parseInt(clean, 16);
+        if (Number.isNaN(num)) return null;
+        return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+      }
+
+      function drawHoldMeter() {
+        if (!input.holdingMeter || state.phase !== 'playing') return;
+        const w = 120;
+        const h = 12;
+        const x = player.x - w / 2;
+        const y = court.floorY - 134;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 8);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.fillRect(x + w * 0.44, y, w * 0.16, h);
+
+        const fillGrad = ctx.createLinearGradient(x, y, x + w, y);
+        fillGrad.addColorStop(0, '#38bdf8');
+        fillGrad.addColorStop(0.52, '#34d399');
+        fillGrad.addColorStop(1, '#f43f5e');
+        ctx.fillStyle = fillGrad;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w * input.meter, h, 6);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawDragLine() {
+        if (!input.dragging || state.phase !== 'playing') return;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(input.dragStart.x, input.dragStart.y);
+        ctx.lineTo(input.dragCurrent.x, input.dragCurrent.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawEffects() {
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const k of popcornKernels) {
+          const alpha = Math.max(0, k.life / k.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.92;
+          ctx.translate(k.x, k.y);
+          ctx.rotate(k.rot);
+          ctx.fillStyle = '#fef3c7';
+          ctx.beginPath();
+          ctx.arc(0, 0, k.r, 0, Math.PI * 2);
+          ctx.arc(k.r * 0.65, -k.r * 0.35, k.r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const b of sodaBubbles) {
+          const alpha = Math.max(0, b.life / b.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha * (b.sparkle ? 0.95 : 0.72);
+          ctx.translate(b.x, b.y);
+          if (b.sparkle) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(-b.r * 1.4, 0);
+            ctx.lineTo(b.r * 1.4, 0);
+            ctx.moveTo(0, -b.r * 1.4);
+            ctx.lineTo(0, b.r * 1.4);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        for (const p of popups) {
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = '700 22px "Chakra Petch", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(p.text, p.x + 2, p.y + 2);
+          ctx.fillStyle = p.color;
+          ctx.fillText(p.text, p.x, p.y);
+          ctx.restore();
+        }
+
+        if (state.flashAlpha > 0) {
+          ctx.fillStyle = `rgba(52, 211, 153, ${state.flashAlpha})`;
+          ctx.fillRect(0, 0, WORLD.width, WORLD.height);
+        }
+
+        if (state.rushActive) {
+          ctx.save();
+          ctx.font = '700 13px "Chakra Petch", sans-serif';
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.9)';
+          ctx.textAlign = 'right';
+          ctx.fillText('FINAL 15s RUSH — MOVING HOOP', WORLD.width - 24, 34);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.save();
+        if (state.screenShake > 0.1) {
+          const sx = (Math.random() - 0.5) * state.screenShake * 2;
+          const sy = (Math.random() - 0.5) * state.screenShake * 2;
+          ctx.translate(sx, sy);
+        }
+
+        const scaleX = canvas.width / WORLD.width;
+        const scaleY = canvas.height / WORLD.height;
+        ctx.scale(scaleX, scaleY);
+
+        drawCourt();
+        drawTrajectoryPreview();
+        drawDragLine();
+        drawHoop();
+        drawPlayer();
+        drawBall();
+        drawHoldMeter();
+        drawEffects();
+
+        ctx.restore();
+      }
+
+      function updateHUD() {
+        const mult = getMultiplier();
+        const zone = getShotZone(player.x);
+        hud.score.textContent = String(state.score);
+        hud.high.textContent = String(highScore);
+        hud.streak.firstChild.textContent = `${state.streak} `;
+        hud.mult.textContent = `x${mult}`;
+        hud.zone.textContent = zone.label;
+        hud.zone.className = `font-display text-sm sm:text-base font-bold px-2 py-0.5 rounded-lg border leading-tight ${zone.badgeClass}`;
+        if (hud.jersey) hud.jersey.textContent = `#${player.jerseyNumber}`;
+        hud.timer.textContent = state.gameTime.toFixed(1);
+        hud.timer.className = `font-display text-lg sm:text-xl font-bold leading-tight ${
+          state.gameTime <= 15 ? 'text-rose-400' : 'text-emerald-400'
+        }`;
+        hud.shot.textContent = String(Math.ceil(state.shotClock));
+        hud.shot.className = `font-display text-lg sm:text-xl font-bold leading-tight ${
+          state.shotClock <= 4 ? 'text-rose-400' : 'text-sky-400'
+        }`;
+      }
+
+      // =========================================================================
+      // 7. WARDROBE / LOCKER ROOM UI & LIVE PREVIEW
+      // =========================================================================
+      function renderWardrobePreview() {
+        if (!hud.wardrobePreview) return;
+        const pctx = hud.wardrobePreview.getContext('2d');
+        const w = hud.wardrobePreview.width;
+        const h = hud.wardrobePreview.height;
+        pctx.clearRect(0, 0, w, h);
+
+        pctx.fillStyle = 'rgba(217, 155, 82, 0.25)';
+        pctx.fillRect(0, h - 32, w, 32);
+        pctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+        pctx.beginPath();
+        pctx.moveTo(0, h - 32);
+        pctx.lineTo(w, h - 32);
+        pctx.stroke();
+
+        pctx.save();
+        pctx.translate(w / 2 - 4, h - 32);
+        drawPlayerCharacter(pctx, {
+          scale: 1.38,
+          shotAnim: 0,
+          hairSpring: player.hairSpring * 0.4,
+          hatSpring: player.hatSpring * 0.4,
+          hatBounce: player.hatBounce * 0.4,
+          stride: 0,
+          reaction: 'score',
+          blinkProgress: 0,
+          lookX: 0.35,
+          lookY: -0.2,
+          streak: Math.max(3, state.streak),
+          showShadow: true,
+        });
+        pctx.restore();
+
+        drawCustomizedBall(pctx, w - 34, h - 52, 18, performance.now() * 0.002, []);
+
+        if (hud.previewNumberBadge) {
+          hud.previewNumberBadge.textContent = `#${wardrobe.jerseyNumber}`;
+        }
+      }
+
+      function buildWardrobeControls() {
+        const makeBtn = (label, active, onClick, swatchColor) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ${
+            active
+              ? 'bg-orange-500/25 border-orange-400 text-orange-200'
+              : 'bg-slate-800/90 border-white/10 text-slate-300 hover:bg-slate-700'
+          }`;
+          if (swatchColor) {
+            const dot = document.createElement('span');
+            dot.className = 'w-3.5 h-3.5 rounded-full border border-white/30 shrink-0';
+            dot.style.backgroundColor = swatchColor;
+            btn.appendChild(dot);
+          }
+          const txt = document.createElement('span');
+          txt.textContent = label;
+          btn.appendChild(txt);
+          btn.addEventListener('click', onClick);
+          return btn;
+        };
+
+        hud.topStyleOptions.innerHTML = '';
+        WARDROBE_CATALOG.topStyles.forEach((opt) => {
+          hud.topStyleOptions.appendChild(
+            makeBtn(opt.label, wardrobe.topStyle === opt.id, () => {
+              wardrobe.topStyle = opt.id;
+              saveWardrobe();
+              refreshWardrobeUI();
+            })
+          );
+        });
+
+        hud.topColorOptions.innerHTML = '';
+        WARDROBE_CATALOG.topColors.forEach((opt) => {
+          hud.topColorOptions.appendChild(
+            makeBtn(opt.name, wardrobe.topColor === opt.color, () => {
+              wardrobe.topColor = opt.color;
+              wardrobe.topAccent = opt.accent;
+              saveWardrobe();
+              refreshWardrobeUI();
+            }, opt.color)
+          );
+        });
+
+        hud.shortsColorOptions.innerHTML = '';
+        WARDROBE_CATALOG.shortsColors.forEach((opt) => {
+          hud.shortsColorOptions.appendChild(
+            makeBtn(opt.name, wardrobe.shortsColor === opt.color, () => {
+              wardrobe.shortsColor = opt.color;
+              saveWardrobe();
+              refreshWardrobeUI();
+            }, opt.color)
+          );
+        });
+
+        hud.shoeStyleOptions.innerHTML = '';
+        WARDROBE_CATALOG.shoeStyles.forEach((opt) => {
+          hud.shoeStyleOptions.appendChild(
+            makeBtn(opt.label, wardrobe.shoeStyle === opt.id, () => {
+              wardrobe.shoeStyle = opt.id;
+              saveWardrobe();
+              refreshWardrobeUI();
+            })
+          );
+        });
+
+        hud.shoeColorOptions.innerHTML = '';
+        WARDROBE_CATALOG.shoeColors.forEach((opt) => {
+          hud.shoeColorOptions.appendChild(
+            makeBtn(opt.name, wardrobe.shoeColor === opt.color, () => {
+              wardrobe.shoeColor = opt.color;
+              saveWardrobe();
+              refreshWardrobeUI();
+            }, opt.color)
+          );
+        });
+
+        hud.hatOptions.innerHTML = '';
+        WARDROBE_CATALOG.hats.forEach((opt) => {
+          hud.hatOptions.appendChild(
+            makeBtn(opt.label, wardrobe.hat === opt.id, () => {
+              wardrobe.hat = opt.id;
+              player.hatBounce = 0.65;
+              saveWardrobe();
+              refreshWardrobeUI();
+            })
+          );
+        });
+
+        hud.ballStyleOptions.innerHTML = '';
+        WARDROBE_CATALOG.ballStyles.forEach((opt) => {
+          hud.ballStyleOptions.appendChild(
+            makeBtn(opt.label, wardrobe.ballStyle === opt.id, () => {
+              wardrobe.ballStyle = opt.id;
+              saveWardrobe();
+              refreshWardrobeUI();
+            })
+          );
+        });
+
+        hud.ballColorOptions.innerHTML = '';
+        WARDROBE_CATALOG.ballColors.forEach((opt) => {
+          hud.ballColorOptions.appendChild(
+            makeBtn(opt.name, wardrobe.ballColor === opt.color, () => {
+              wardrobe.ballColor = opt.color;
+              wardrobe.ballLight = opt.light;
+              wardrobe.ballDark = opt.dark;
+              saveWardrobe();
+              refreshWardrobeUI();
+            }, opt.color)
+          );
+        });
+
+        hud.ballSeamOptions.innerHTML = '';
+        WARDROBE_CATALOG.ballSeams.forEach((opt) => {
+          hud.ballSeamOptions.appendChild(
+            makeBtn(opt.name, wardrobe.ballSeam === opt.color, () => {
+              wardrobe.ballSeam = opt.color;
+              saveWardrobe();
+              refreshWardrobeUI();
+            }, opt.color)
+          );
+        });
+
+        hud.numberInput.value = wardrobe.jerseyNumber;
+        hud.syncCrowdCheckbox.checked = Boolean(wardrobe.syncCrowdNumber);
+      }
+
+      function refreshWardrobeUI() {
+        buildWardrobeControls();
+        renderWardrobePreview();
+        updateHUD();
+      }
+
+      function setJerseyNumber(val) {
+        const cleaned = String(Math.max(0, Math.min(99, parseInt(val, 10) || 0)));
+        wardrobe.jerseyNumber = cleaned;
+        saveWardrobe();
+        refreshWardrobeUI();
+      }
+
+      function openWardrobe() {
+        hud.wardrobeModal.classList.remove('hidden');
+        refreshWardrobeUI();
+      }
+
+      function closeWardrobe() {
+        hud.wardrobeModal.classList.add('hidden');
+      }
+
+      hud.btnWardrobe.addEventListener('click', openWardrobe);
+      hud.btnOverlayWardrobe.addEventListener('click', openWardrobe);
+      hud.wardrobeClose.addEventListener('click', closeWardrobe);
+      hud.wardrobeReset.addEventListener('click', () => {
+        wardrobe = { ...DEFAULT_WARDROBE };
+        saveWardrobe();
+        refreshWardrobeUI();
+        showToast('Wardrobe reset to default');
+      });
+      hud.numberInput.addEventListener('change', (e) => setJerseyNumber(e.target.value));
+      hud.syncCrowdCheckbox.addEventListener('change', (e) => {
+        wardrobe.syncCrowdNumber = e.target.checked;
+        saveWardrobe();
+        refreshWardrobeUI();
+        showToast(wardrobe.syncCrowdNumber ? `Crowd synced to #${wardrobe.jerseyNumber}` : 'Crowd jerseys kept at #23');
+      });
+      document.querySelectorAll('.preset-num').forEach((btn) => {
+        btn.addEventListener('click', () => setJerseyNumber(btn.dataset.num));
+      });
+
+      // =========================================================================
+      // 8. RESPONSIVE CANVAS SIZING & MAIN LOOP
+      // =========================================================================
+      function resizeCanvas() {
+        const parent = canvas.parentElement;
+        if (!parent) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(300, parent.clientWidth);
+        const h = Math.max(200, parent.clientHeight);
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      initCrowd();
+      initNet();
+      resetBallToPlayer();
+      refreshWardrobeUI();
+
+      let lastTime = performance.now();
+      let hudAccum = 0;
+
+      function loop(now) {
+        const dt = Math.min(0.033, (now - lastTime) / 1000);
+        lastTime = now;
+
+        updatePhysics(dt);
+        render();
+        if (!hud.wardrobeModal.classList.contains('hidden')) {
+          renderWardrobePreview();
+        }
+
+        hudAccum += dt;
+        if (hudAccum >= 0.05) {
+          hudAccum = 0;
+          updateHUD();
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
